@@ -113,3 +113,59 @@ TEST(ActiveEnemies) {
     CHECK(1,g.shots[0].type);
     finish(&g);
 }
+
+TEST(BossFight) {
+    Game g = {0};
+    start(&g);
+    g.kills = 12;
+    update(&g,0,0,0,0.01f);
+    CHECK(BOSS_HP,g.hp);
+    CHECK(1,g.boss.type);
+    g.warning = 0;
+    g.boss.y = 106;
+    g.boss.vx = 0;
+    g.boss.timer = 2;
+    for (int i=0;i<BOSS_HP;i++) {
+        g.shots[0] = (Entity){320,106,0,0,0,1};
+        update(&g,0,0,0,0.01f);
+    }
+    CHECK(0,g.boss.type);
+    CHECK(2,g.wave);
+    CHECK(1500,g.score);
+    CHECK(0,g.kills);
+    finish(&g);
+}
+
+TEST(TripleShot) {
+    Game g = {0};
+    start(&g);
+    g.spawn = 20;
+    g.drops[0] = g.player;
+    update(&g,0,0,1,0.01f);
+    CHECK(0,g.drops[0].type);
+    CHECK(3,g.shots[0].type+g.shots[1].type+g.shots[2].type);
+    CHECK(1,g.shots[1].vx < 0 && g.shots[2].vx > 0);
+    for (int i=0;i<910;i++) update(&g,0,0,0,0.01f);
+    update(&g,0,0,1,0.01f);
+    CHECK(1,g.shots[0].type+g.shots[1].type+g.shots[2].type);
+    finish(&g);
+}
+
+TEST(PerkPool) {
+    Game g = {0};
+    start(&g);
+    g.spawn = 10;
+    for (int i=1;i<=2;i++) {
+        g.kills = i*4-1;
+        g.foes[0] = (Entity){150,100,0,0,1,1};
+        g.shots[0] = (Entity){150,100,0,0,0,1};
+        update(&g,0,0,0,0.01f);
+        CHECK(i,g.drops[0].type);
+        g.drops[0].x = g.player.x;
+        g.drops[0].y = g.player.y;
+        update(&g,0,0,0,0.01f);
+        CHECK(0,g.drops[0].type);
+    }
+    CHECK(4,g.lives);
+    finish(&g);
+}
