@@ -1,25 +1,8 @@
+#include <math.h>
+#include <stdlib.h>
 #include "raylib.h"
 #include "draw.h"
-#include <stdlib.h>
 #include <time.h>
-
-static Texture2D textures[18];
-
-void sprite(int id, int x, int y, int size, int flip) {
-    Texture2D t = textures[id];
-    Rectangle src = {0, 0, t.width, flip ? -t.height : t.height};
-    Rectangle dest = {x - size/2, y - size/2, size, size};
-    DrawTexturePro(t, src, dest, (Vector2){0}, 0, WHITE);
-}
-
-void hud(int lives, int energy, int score) {
-    DrawRectangle(0, 0, WIDTH, 32, (Color){9, 28, 54, 255});
-    DrawText(TextFormat("VITE   %d", lives), 16, 7, 18, WHITE);
-    DrawText("ENERGIA", 170, 7, 18, WHITE);
-    for (int i = 0; i < 3; i++)
-        DrawRectangle(270 + 32*i, 9, 28, 14, i < energy ? GOLD : DARKGRAY);
-    DrawText(TextFormat("PUNTI  %06d", score), 460, 7, 18, WHITE);
-}
 
 int main(void) {
     Game g = {0};
@@ -27,13 +10,10 @@ int main(void) {
     InitWindow(WIDTH, HEIGHT, "Sky Tide");
     ChangeDirectory(GetApplicationDirectory());
     InitAudioDevice();
-    for (int i = 0; i < 18; i++) {
-        Image im = LoadImage(TextFormat("assets/%s.bmp", names[i]));
-        ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-        ImageColorReplace(&im, (Color){255,0,255,255}, BLANK);
-        textures[i] = LoadTextureFromImage(im);
-        UnloadImage(im);
-    }
+    Image icon = LoadImage("assets/icon.png");
+    SetWindowIcon(icon);
+    UnloadImage(icon);
+    atlas = LoadTexture("assets/atlas.png");
     Music music = LoadMusicStream("assets/music.mp3");
     Sound shot = LoadSound("assets/shot.ogg");
     Sound blast = LoadSound("assets/blast.ogg");
@@ -44,19 +24,34 @@ int main(void) {
     PlayMusicStream(music);
     SetTargetFPS(60);
     start(&g);
+    enum { TITLE, PLAY, OVER } screen = TITLE;
+    int choice = 0;
     while (!WindowShouldClose()) {
         UpdateMusicStream(music);
-        if (!g.lives && IsKeyPressed(KEY_R)) start(&g);
-        int x = IsKeyDown(KEY_RIGHT) - IsKeyDown(KEY_LEFT);
-        int y = IsKeyDown(KEY_DOWN) - IsKeyDown(KEY_UP);
-        float dt = GetFrameTime();
-        update(&g, x, y, IsKeyDown(KEY_SPACE), dt > 0.03f ? 0.03f : dt);
-        if (g.fired) PlaySound(shot);
-        if (g.boom & 1) PlaySound(blast);
-        if (g.boom & 2) PlaySound(loss);
+        float dt = fminf(GetFrameTime(), 0.03f);
+        if (screen != PLAY) {
+            g.time += dt;
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_DOWN)) choice = 1-choice;
+            int retry = screen == OVER && IsKeyPressed(KEY_R);
+            if (retry || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+                if (choice && !retry) break;
+                start(&g);
+                screen = PLAY;
+                choice = 0;
+            }
+        } else {
+            int x = IsKeyDown(KEY_RIGHT) - IsKeyDown(KEY_LEFT);
+            int y = IsKeyDown(KEY_DOWN) - IsKeyDown(KEY_UP);
+            update(&g, x, y, IsKeyDown(KEY_SPACE), dt);
+            if (g.fired) PlaySound(shot);
+            if (g.boom & 1) PlaySound(blast);
+            if (g.boom & 2) PlaySound(loss);
+            if (!g.lives) screen = OVER;
+        }
         BeginDrawing();
         ClearBackground(BLUE);
-        draw(&g);
+        if (screen == PLAY) draw(&g);
+        else menu(&g,screen == OVER,choice);
         EndDrawing();
     }
     finish(&g);
@@ -64,7 +59,7 @@ int main(void) {
     UnloadSound(shot);
     UnloadSound(blast);
     UnloadSound(loss);
-    for (int i = 0; i < 18; i++) UnloadTexture(textures[i]);
+    UnloadTexture(atlas);
     CloseAudioDevice();
     CloseWindow();
     return 0;
