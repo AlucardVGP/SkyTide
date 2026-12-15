@@ -14,11 +14,17 @@ add_executable(check_game tests/check.c tests/runner.c)
 
 target_include_directories(check_game PRIVATE vendor/clove)
 add_executable(SkyTide src/main.c)
+if(WIN32)
+    enable_language(RC)
+    target_sources(SkyTide PRIVATE src/icon.rc)
+    target_include_directories(SkyTide PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
 target_link_libraries(SkyTide PRIVATE game raylib)
 
 target_link_libraries(check_game PRIVATE game)
 add_test(NAME gameplay COMMAND check_game)
 add_custom_command(TARGET SkyTide POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:SkyTide>/assets")
+
 
 
